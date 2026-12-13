@@ -8,7 +8,7 @@ spec:
   ports:
     - port: 3000
       protocol: TCP
-      targetPort: 3000
+      targetPort: 8080
   type: ClusterIP
 
 ---
@@ -28,8 +28,8 @@ spec:
     spec:
       containers:
         - name: react-app
-          image: hnguyencanh/frontend:latest
+          image: sd6205-msa/frontend:latest
           imagePullPolicy: Always
           ports:
-            - containerPort: 3000
+            - containerPort: 8080
 

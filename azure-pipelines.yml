@@ -1,0 +1,78 @@
+trigger:
+  batch: true
+  branches:
+    include: [master]
+  paths:
+    include:
+      - src/**
+      - azure-pipelines.yml
+pr: none
+
+resources:
+  repositories:
+    - repository: azureOps
+      type: github
+      endpoint: github.com_bug1422
+      name: bug1422/sd6205_azure_infrastructure
+      ref: refs/heads/main
+
+variables:
+  - group: sd6205-azure
+
+pool:
+  vmImage: ubuntu-24.04
+
+stages:
+  - stage: Build
+    jobs:
+      - job: Publish
+        steps:
+          - checkout: self
+            path: s/app
+          - task: AzureCLI@2
+            displayName: Build, test and publish both images to ACR
+            inputs:
+              azureSubscription: sd6205-azure-arm
+              scriptType: bash
+              scriptLocation: inlineScript
+              workingDirectory: $(Pipeline.Workspace)/s/app
+              inlineScript: |
+                set -euo pipefail
+                [[ $APP_SHA =~ ^[0-9a-f]{40}$ && $(git rev-parse HEAD) == "$APP_SHA" ]]
+                registry=$(az acr show --name "$ACR_NAME" --resource-group "$AZURE_RESOURCE_GROUP" --query loginServer -o tsv)
+                docker build -f src/backend/Dockerfile.release -t "$registry/todo/backend:$APP_SHA" src/backend
+                docker build -f src/frontend/Dockerfile.release -t "$registry/todo/frontend:$APP_SHA" src/frontend
+                az acr login --name "$ACR_NAME"
+                docker push "$registry/todo/backend:$APP_SHA"
+                docker push "$registry/todo/frontend:$APP_SHA"
+            env:
+              APP_SHA: $(Build.SourceVersion)
+              ACR_NAME: $(ACR_NAME)
+              AZURE_RESOURCE_GROUP: $(AZURE_RESOURCE_GROUP)
+
+  - stage: Deploy
+    dependsOn: Build
+    lockBehavior: runLatest
+    jobs:
+      - deployment: DeployTodo
+        environment: sd6205-aks
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - download: none
+                - checkout: azureOps
+                  path: s/azure-ops
+                - task: AzureCLI@2
+                  displayName: Deploy the published release to AKS
+                  inputs:
+                    azureSubscription: sd6205-azure-arm
+                    scriptType: bash
+                    scriptLocation: scriptPath
+                    scriptPath: $(Pipeline.Workspace)/s/azure-ops/scripts/deploy-aks.sh
+                    workingDirectory: $(Pipeline.Workspace)/s/azure-ops
+                  env:
+                    APP_SHA: $(Build.SourceVersion)
+                    ACR_NAME: $(ACR_NAME)
+                    AKS_NAME: $(AKS_NAME)
+                    AZURE_RESOURCE_GROUP: $(AZURE_RESOURCE_GROUP)
