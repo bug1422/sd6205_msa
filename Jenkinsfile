@@ -80,13 +80,13 @@ pipeline {
                 dir('todo-ops') {
                     deleteDir()
                     git branch: env.OPS_BRANCH,
-                        credentialsId: 'todo-ops-github',
+                        credentialsId: 'sd6205-ops-github',
                         url: env.OPS_REPOSITORY
 
-                    withCredentials([gitUsernamePassword(credentialsId: 'todo-ops-github', gitToolName: 'Default')]) {
+                    withCredentials([gitUsernamePassword(credentialsId: 'sd6205-ops-github', gitToolName: 'Default')]) {
                       withEnv(["IMAGE_TAG=$IMAGE_TAG", "AWS_REGION=$AWS_REGION", "PROJECT_NAME=$PROJECT_NAME"]) {
                         sh '''
-                            set -euo pipefail
+                            set -eu
                             account=$(aws sts get-caller-identity --region "$AWS_REGION" --query Account --output text)
                             registry="$account.dkr.ecr.$AWS_REGION.amazonaws.com"
                             kustomization=kubernetes/eks/kustomization.yaml
@@ -116,9 +116,12 @@ pipeline {
                               exit 1
                             }
 
-                            kustomize edit set image \
-                              "sd6205-msa/frontend=$registry/$PROJECT_NAME/frontend:$IMAGE_TAG" \
-                              "sd6205-msa/backend=$registry/$PROJECT_NAME/backend:$IMAGE_TAG"
+                            (
+                              cd kubernetes/eks
+                              kustomize edit set image \
+                                "sd6205-msa/frontend=$registry/$PROJECT_NAME/frontend:$IMAGE_TAG" \
+                                "sd6205-msa/backend=$registry/$PROJECT_NAME/backend:$IMAGE_TAG"
+                            )
                             kustomize build kubernetes/eks > "$temp_dir/after.yaml"
                             grep -q "$registry/$PROJECT_NAME/frontend:$IMAGE_TAG" "$temp_dir/after.yaml"
                             grep -q "$registry/$PROJECT_NAME/backend:$IMAGE_TAG" "$temp_dir/after.yaml"
