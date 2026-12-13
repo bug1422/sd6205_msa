@@ -24,7 +24,7 @@ GitOps repository ──watched by GitOps controller──> EKS
 
 ## One-time AWS and cluster setup
 
-1. Create or select an AWS account and region. The Jenkins job defaults to `ap-southeast-2` and project name `sd6205-msa`; keep these aligned with your AWS resources.
+1. Create or select an AWS account and region. The Jenkins job defaults to `ap-southeast-1` and project name `sd6205-msa`; keep these aligned with your AWS resources.
 2. Create ECR repositories named `sd6205-msa/backend` and `sd6205-msa/frontend` in that region. The publishing script expects these exact names based on `PROJECT_NAME`.
 3. Provision an EKS cluster and configure `kubectl` access for the GitOps controller. Install a GitOps controller and connect it to the configuration repository that will hold the deployment manifests or Helm/Kustomize configuration.
 4. Give EKS worker nodes (or the configured image-pull identity) permission to pull from both ECR repositories. Jenkins publishing permission does not grant image-pull access to the cluster.
@@ -36,7 +36,7 @@ GitOps repository ──watched by GitOps controller──> EKS
 1. Run Jenkins on a Linux agent with Git, Bash, Docker Engine, AWS CLI v2, and permission to build Docker images. The `Jenkinsfile` uses `sh` steps and Docker CLI, so a Windows-only agent is not suitable.
 2. Configure the agent with AWS credentials using an attached IAM role where possible. The role needs to call `sts:GetCallerIdentity`, authenticate to ECR (`ecr:GetAuthorizationToken`), check images (`ecr:BatchGetImage`), and upload image layers/manifests (`ecr:BatchCheckLayerAvailability`, `ecr:InitiateLayerUpload`, `ecr:UploadLayerPart`, `ecr:CompleteLayerUpload`, `ecr:PutImage`) for the two project repositories.
 3. Ensure the role's account and the job's `AWS_REGION` match the ECR repositories. The script derives the account ID from the active AWS identity, so no registry URL or AWS access key is committed to the repository.
-4. In Jenkins, create a Pipeline or Multibranch Pipeline job for this Git repository and select `Jenkinsfile` at the repository root. Configure the Git provider webhook (or polling) to start builds on the branch you intend to release. Protect the release branch with the review rules you require.
+4. In Jenkins, create a regular Pipeline job using **Pipeline script from SCM**. Select Git, set the repository URL and branch specifier to `*/main`, and set the script path to `Jenkinsfile`. Configure the GitHub webhook (or polling) to start builds. The Jenkinsfile checks `GIT_BRANCH` after checkout and only publishes builds from `main`.
 5. Run the job with `AWS_REGION` and `PROJECT_NAME` set to the repository values. A successful build pushes `backend:<full-40-character-commit-SHA>` and `frontend:<full-40-character-commit-SHA>` to ECR. Re-running the same commit safely skips images already present.
 
 ## GitOps release flow

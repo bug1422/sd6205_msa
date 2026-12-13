@@ -12,7 +12,7 @@ pipeline {
     }
 
     environment {
-        AWS_REGION = 'ap-southeast-2'
+        AWS_REGION = 'ap-southeast-1'
         PROJECT_NAME = 'sd6205-msa'
         OPS_REPOSITORY = 'https://github.com/bug1422/sd6205_aws_infrastructure.git'
         OPS_BRANCH = 'main'
@@ -21,14 +21,21 @@ pipeline {
     stages {
         stage('Checkout') {
             steps {
-                checkout scm
+                script {
+                    env.CHECKED_OUT_GIT_BRANCH = checkout(scm).GIT_BRANCH ?: env.GIT_BRANCH ?: ''
+                    echo "Git checkout branch: ${env.CHECKED_OUT_GIT_BRANCH ?: 'unavailable'}"
+                }
                 script {
                     env.IMAGE_TAG = sh(script: 'git rev-parse HEAD', returnStdout: true).trim()
                     if (!(env.IMAGE_TAG ==~ /[0-9a-f]{40}/)) {
                         error('Checkout did not resolve to a full Git commit SHA.')
                     }
-                    if (env.BRANCH_NAME != 'main') {
-                        error("Publishing is restricted to main; received '${env.BRANCH_NAME ?: 'unknown'}'.")
+                    def sourceBranch = (env.CHECKED_OUT_GIT_BRANCH.trim()
+                        .replaceFirst(/^refs\/heads\//, '')
+                        .replaceFirst(/^refs\/remotes\/origin\//, '')
+                        .replaceFirst(/^origin\//, ''))
+                    if (sourceBranch != 'main') {
+                        error("Publishing is restricted to main; received '${sourceBranch ?: 'unknown'}'.")
                     }
                 }
             }
