@@ -1,7 +1,7 @@
 trigger:
   batch: true
   branches:
-    include: [master]
+    include: [main]
   paths:
     include:
       - src/**
