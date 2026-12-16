@@ -63,6 +63,8 @@ stages:
                 - download: none
                 - checkout: azureOps
                   path: s/azure-ops
+                - bash: az aks install-cli
+                  displayName: Install kubectl and kubelogin
                 - task: AzureCLI@2
                   displayName: Deploy the published release to AKS
                   inputs:
